@@ -1,0 +1,38 @@
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environments
+.venv/
+venv/
+ENV/
+env/
+
+# MLflow and database data
+mlruns/
+postgres_data/
+.env
+
+# Raw and processed datasets (handled/versioned by DVC)
+data/raw/customer_churn.csv
+data/raw/production_churn.csv
+data/processed/
+
+# Reports and drift detection flags
+reports/data_drift_report.html
+drift_detected.flag
+
+# DVC local files
+.dvc/tmp/
+.dvc/cache/
+.dvc/config.local
+
+# IDEs
+.vscode/
+.idea/
+*.swp
