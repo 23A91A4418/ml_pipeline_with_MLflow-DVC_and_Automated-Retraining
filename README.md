@@ -1,148 +1,426 @@
 # End-to-End MLOps Pipeline with MLflow, DVC, and Automated Retraining
 
-This project builds a robust, complete end-to-end MLOps pipeline for a machine learning model. It covers:
-- **Data Version Control (DVC)** for tracking datasets and pipeline stages.
-- **Great Expectations** for automated training data validation.
-- **MLflow** for hyperparameter tracking, model evaluation, and central model registry.
-- **FastAPI** to serve the trained production model via a REST API.
-- **Docker Compose** to containerize and orchestrate the DB, MLflow Tracking Server, and FastAPI App.
-- **Evidently AI** for monitoring incoming production traffic and detecting statistical data drift.
-- **Automated Retraining Loop** triggered conditionally by drift detection.
+## Overview
+
+This project demonstrates a complete end-to-end MLOps pipeline for a Machine Learning model. It integrates modern MLOps tools to automate data versioning, validation, experiment tracking, model serving, monitoring, and retraining.
+
+## Features
+
+- Data Version Control (DVC) for dataset and pipeline versioning
+- Great Expectations for automated data validation
+- MLflow for experiment tracking and Model Registry
+- FastAPI for serving the production model via REST APIs
+- Docker Compose for orchestrating PostgreSQL, MLflow, and FastAPI services
+- Evidently AI for production data drift detection
+- Automated retraining based on detected data drift
+- Unit testing using Pytest
 
 ---
 
-## Project Structure
+# Tech Stack
+
+- Python 3.10+
+- FastAPI
+- MLflow
+- DVC
+- PostgreSQL
+- Docker & Docker Compose
+- Great Expectations
+- Evidently AI
+- Scikit-learn
+- Pandas
+- NumPy
+- Pytest
+
+---
+
+# Project Structure
 
 ```text
 .
-├── .dvc/                # DVC configuration
+├── .dvc/
 ├── data/
-│   ├── raw/             # Raw, immutable data (customer_churn.csv, production_churn.csv)
-│   └── processed/       # Processed data for training (train.csv, test.csv)
-├── great_expectations/  # Data validation suites and validation results
-├── reports/             # HTML data drift reports (data_drift_report.html)
+│   ├── raw/
+│   │   ├── customer_churn.csv
+│   │   └── production_churn.csv
+│   └── processed/
+│       ├── train.csv
+│       └── test.csv
+│
+├── great_expectations/
+├── reports/
+│   └── data_drift_report.html
+│
 ├── src/
-│   ├── api/             # FastAPI application
-│   │   ├── __init__.py
-│   │   └── main.py
 │   ├── __init__.py
-│   ├── config.py        # Centralized configurations
-│   ├── data_processing.py # Processes raw data & runs Great Expectations validation
-│   ├── generate_data.py # Generates synthetic churn data
-│   ├── monitoring.py    # Executes data drift detection via Evidently AI
-│   └── train.py         # Runs training runs, logs to MLflow, registers Production model
-├── tests/               # Pytest test suite
+│   ├── config.py
+│   ├── generate_data.py
+│   ├── data_processing.py
+│   ├── train.py
+│   ├── monitoring.py
+│   ├── retrain.py
+│   └── api/
+│       ├── __init__.py
+│       └── main.py
+│
+├── tests/
 │   ├── test_api.py
 │   └── test_data_processing.py
-├── .env                 # Environment variables for Compose and python scripts
-├── .env.example         # Template for environment variables
-├── .gitignore           # File to ignore virtualenv, data, and log caches
-├── Dockerfile           # FastAPI container definition
-├── docker-compose.yml   # Services orchestration (db, mlflow-server, api)
-├── dvc.yaml             # DVC pipeline stages
-└── requirements.txt     # Python packages definition
+│
+├── mlruns/
+├── postgres_data/
+├── Dockerfile
+├── Dockerfile.mlflow
+├── docker-compose.yml
+├── dvc.yaml
+├── requirements.txt
+├── .env.example
+└── README.md
 ```
 
 ---
 
-## Installation & Setup
+# Prerequisites
 
-### 1. Prerequisites
-Ensure you have the following installed:
+Install the following software before running the project.
+
 - Python 3.10+
 - Git
-- Docker and Docker Compose
+- Docker Desktop
+- Docker Compose
 
-### 2. Set Up Environment
-Copy `.env.example` to `.env` if you haven't already:
+---
+
+# Installation
+
+## Clone Repository
+
 ```bash
-cp .env.example .env
+git clone https://github.com/23A91A4418/ml_pipeline_with_MLflow-DVC_and_Automated-Retraining.git
+
+cd ml_pipeline_with_MLflow-DVC_and_Automated-Retraining
 ```
 
-Install the local python packages:
+---
+
+## Create Virtual Environment
+
+### Windows
+
 ```bash
 python -m venv .venv
-.venv\Scripts\activate      # On Windows
-source .venv/bin/activate    # On Linux/macOS
+.venv\Scripts\activate
+```
+
+### Linux/macOS
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+---
+
+## Install Dependencies
+
+```bash
 pip install -r requirements.txt
 ```
 
+Verify installations
+
+```bash
+python --version
+dvc --version
+```
+
 ---
 
-## Step-by-Step Run Instructions
+# Configure Environment Variables
 
-### Step 1: Generate Data & Initialize DVC
-Run the data generation script to produce `customer_churn.csv` (baseline training) and `production_churn.csv` (drifted production traffic):
-```bash
-python src/generate_data.py
+Create a `.env` file in the project root.
+
+```env
+POSTGRES_USER=mlflow
+POSTGRES_PASSWORD=mlflow123
+POSTGRES_DB=mlflow
+
+MLFLOW_TRACKING_URI=http://localhost:5000
 ```
 
-Initialize DVC (locally tracked) and run the pipeline stage:
+---
+
+# Running the Project
+
+## Step 1: Generate Synthetic Dataset
+
+```bash
+python -m src.generate_data
+```
+
+This creates:
+
+```
+data/raw/customer_churn.csv
+data/raw/production_churn.csv
+```
+
+---
+
+## Step 2: Initialize DVC
+
+Run only once.
+
 ```bash
 dvc init --no-scm
+```
+
+Track dataset
+
+```bash
 dvc add data/raw/customer_churn.csv
+```
+
+Execute pipeline
+
+```bash
 dvc repro
 ```
-This tracks the raw dataset and processes it through `src/data_processing.py` to create `data/processed/train.csv` and `data/processed/test.csv`.
 
-### Step 2: Start Infrastructure
-Build and start the containerized database, MLflow server, and serving API:
-```bash
-docker-compose up --build -d
+After successful execution, the following files will be generated:
+
 ```
-Verify that all services are running and healthy. You can check the MLflow Tracking Server UI at http://localhost:5000.
-
-### Step 3: Run Model Training & MLflow Experiments
-Train the models (creates 3 runs with different RandomForest hyperparameters, logs them to MLflow, registers the best model under `production-model` in the registry, and transitions it to the `Production` stage):
-```bash
-python src/train.py
+data/processed/train.csv
+data/processed/test.csv
 ```
 
-### Step 4: Verify Serving API
-Once the model is registered in production, query the FastAPI application:
-- **Health Check**: `GET http://localhost:8000/health`
-- **Predict Endpoint**: `POST http://localhost:8000/predict`
-  
-Example Payload:
+---
+
+## Step 3: Start Infrastructure
+
+```bash
+docker compose up --build -d
+```
+
+This starts
+
+- PostgreSQL
+- MLflow Tracking Server
+- FastAPI API
+
+Verify containers
+
+```bash
+docker ps
+```
+
+---
+
+## Step 4: Open MLflow
+
+```
+http://localhost:5000
+```
+
+Initially, no experiments will be visible.
+
+---
+
+## Step 5: Train Model
+
+```bash
+python -m src.train
+```
+
+Training will
+
+- Train multiple Random Forest models
+- Log parameters
+- Log metrics
+- Save artifacts
+- Register best model in MLflow Model Registry
+
+Refresh MLflow UI to view the experiments.
+
+---
+
+## Step 6: Verify FastAPI
+
+Swagger UI
+
+```
+http://localhost:8000/docs
+```
+
+Health endpoint
+
+```
+GET /health
+```
+
+Prediction endpoint
+
+```
+POST /predict
+```
+
+Example Request
+
 ```json
 {
-  "credit_score": 620.0,
-  "age": 45.0,
+  "credit_score": 620,
+  "age": 45,
   "tenure": 3,
-  "balance": 95000.0,
+  "balance": 95000,
   "num_of_products": 2,
   "has_cr_card": 1,
   "is_active_member": 0,
-  "estimated_salary": 110000.0
+  "estimated_salary": 110000
 }
-```
-
-Malformed or missing input fields will return a `422 Unprocessable Entity` status code automatically.
-
-### Step 5: Run Drift Detection & Retraining Loop
-Evaluate the simulated production data for drift:
-```bash
-python src/monitoring.py
-```
-This generates the Evidently AI report at `reports/data_drift_report.html`.
-
-To trigger retraining conditionally based on drift, create the flag file:
-```bash
-# Retraining is skipped if drift_detected.flag doesn't exist
-python src/retrain.py
-
-# Create the drift detected flag file
-New-Item -Path "drift_detected.flag" -ItemType "file"  # PowerShell
-touch drift_detected.flag                             # Bash
-
-# Trigger retraining again - this time it will run
-python src/retrain.py
 ```
 
 ---
 
-## Running Tests
-Run the pytest suite to verify logic and check code coverage (minimum 60% required):
+## Step 7: Detect Data Drift
+
+```bash
+python -m src.monitoring
+```
+
+Generates
+
+```
+reports/data_drift_report.html
+```
+
+Open the report in a browser to inspect drift statistics.
+
+---
+
+## Step 8: Retrain Model
+
+Without drift
+
+```bash
+python -m src.retrain
+```
+
+Retraining will be skipped.
+
+Create drift flag
+
+### Windows PowerShell
+
+```powershell
+New-Item drift_detected.flag -ItemType File
+```
+
+### Linux/macOS
+
+```bash
+touch drift_detected.flag
+```
+
+Run retraining again
+
+```bash
+python -m src.retrain
+```
+
+The model will be retrained and logged to MLflow.
+
+---
+
+# Running Tests
+
 ```bash
 pytest --cov=src --cov-report=term-missing tests/
 ```
+
+---
+
+# API Endpoints
+
+| Method | Endpoint | Description |
+|---------|----------|-------------|
+| GET | `/health` | Health Check |
+| POST | `/predict` | Customer Churn Prediction |
+
+---
+
+# MLflow Dashboard
+
+```
+http://localhost:5000
+```
+
+Features
+
+- Experiment Tracking
+- Metrics
+- Parameters
+- Artifacts
+- Model Registry
+
+---
+
+# Docker Services
+
+| Service | Port |
+|----------|------|
+| PostgreSQL | 5432 |
+| MLflow | 5000 |
+| FastAPI | 8000 |
+
+---
+
+# MLOps Workflow
+
+```
+Generate Data
+      │
+      ▼
+Data Validation
+      │
+      ▼
+DVC Pipeline
+      │
+      ▼
+Model Training
+      │
+      ▼
+MLflow Tracking
+      │
+      ▼
+Model Registry
+      │
+      ▼
+FastAPI Deployment
+      │
+      ▼
+Production Monitoring
+      │
+      ▼
+Data Drift Detection
+      │
+      ▼
+Automated Retraining
+```
+
+---
+
+# Future Improvements
+
+- CI/CD using GitHub Actions
+- Kubernetes deployment
+- Prometheus & Grafana monitoring
+- Automated scheduled retraining
+- Cloud deployment (AWS/Azure/GCP)
+
+---
+
+# Author
+
+**Prasanna Gandham**
+
+GitHub: https://github.com/23A91A4418
